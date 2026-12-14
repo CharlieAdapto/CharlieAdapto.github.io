@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>TAROGENT — Site's Being Built</title>
   <link rel="icon" type="image/png" href="image_generation_content/8728526474992295076" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,6 +23,7 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      -webkit-tap-highlight-color: transparent;
     }
 
     html, body {
@@ -32,7 +33,8 @@
       overflow: hidden;
       user-select: none;
       -webkit-user-select: none;
-      touch-action: none;
+      /* Disables iOS Safari double-tap zoom natively without trapping pinch-to-zoom */
+      touch-action: manipulation;
       font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif;
     }
 
@@ -40,10 +42,12 @@
       position: relative;
       width: 100vw;
       height: 100vh;
+      height: 100dvh;
       display: flex;
       align-items: center;
       justify-content: center;
       background-color: var(--bg);
+      touch-action: manipulation;
       transition: background-color 0.75s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
@@ -66,7 +70,7 @@
       left: 0;
       width: 100%;
       transform: translateY(-50%);
-      padding: 0 5px;
+      padding: 0 12px;
       display: flex;
       flex-direction: column;
       align-items: stretch;
@@ -79,6 +83,8 @@
 
     .glyph {
       position: absolute;
+      display: inline-block;
+      padding: 0 0.04em;
       font-family: 'Archivo Black', 'Arial Black', sans-serif;
       font-weight: 900;
       line-height: 1;
@@ -140,12 +146,17 @@
       }
     }
 
-    svg.measure-svg {
-      position: absolute;
-      width: 0;
-      height: 0;
+    .measure-box {
+      position: fixed;
+      top: -9999px;
+      left: -9999px;
       visibility: hidden;
       pointer-events: none;
+      font-family: 'Archivo Black', 'Arial Black', sans-serif;
+      font-weight: 900;
+      line-height: 1;
+      text-transform: uppercase;
+      white-space: pre;
     }
 
     .subline {
@@ -215,9 +226,7 @@
       </div>
     </div>
 
-    <svg class="measure-svg" id="measureSvg" aria-hidden="true">
-      <g id="measureGroup"></g>
-    </svg>
+    <div class="measure-box" id="measureBox" aria-hidden="true"></div>
   </div>
 
   <script>
@@ -237,7 +246,7 @@
     const deviceFrame = document.getElementById('deviceFrame');
     const headlineBox = document.getElementById('headlineBox');
     const subline = document.getElementById('subline');
-    const measureGroup = document.getElementById('measureGroup');
+    const measureBox = document.getElementById('measureBox');
 
     let boxRect = { left: 0, top: 0, width: 1, height: 1 };
     let introFinished = false;
@@ -295,11 +304,19 @@
       };
     }
 
+    function measureCharWidth(ch, fontSizePx) {
+      measureBox.style.fontSize = `${fontSizePx}px`;
+      measureBox.textContent = ch;
+      const w = measureBox.getBoundingClientRect().width;
+      // Fallback minimum width in case a glyph is measured mid-font-swap
+      return w > 1 ? w : fontSizePx * (ch === 'I' || ch === "'" ? 0.34 : 0.72);
+    }
+
     function layoutGlyphs() {
       const frameWidth = deviceFrame.clientWidth || window.innerWidth;
       const frameHeight = deviceFrame.clientHeight || window.innerHeight;
       const isPortrait = frameHeight > frameWidth;
-      const stageWidth = Math.max(120, frameWidth - 10);
+      const stageWidth = Math.max(120, frameWidth - 24);
 
       const cfg = getViewportConfig(frameWidth, frameHeight);
       renderSublineMarkup(cfg.stackSubline);
@@ -307,62 +324,48 @@
       const spotSize = Math.max(200, Math.min(440, stageWidth * 0.38));
       root.style.setProperty('--spot-size', `${spotSize.toFixed(0)}px`);
 
-      measureGroup.innerHTML = '';
-      const measureFontPx = 136;
+      const baseFontPx = 136;
 
-      cfg.lines.forEach((line) => {
-        const textEl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-        textEl.setAttribute('font-family', "'Archivo Black', 'Arial Black', sans-serif");
-        textEl.setAttribute('font-weight', '900');
-        textEl.setAttribute('font-size', `${measureFontPx}px`);
-        [...line].forEach((ch) => {
-          if (ch === ' ') return;
-          const tspan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
-          tspan.textContent = ch;
-          textEl.appendChild(tspan);
-        });
-        measureGroup.appendChild(textEl);
-      });
-
-      const texts = [...measureGroup.querySelectorAll('text')];
-      const lineData = texts.map((textEl, idx) => {
-        const spans = [...textEl.querySelectorAll('tspan')];
-        const widths = spans.map((s) => s.getComputedTextLength());
+      const baseLineData = cfg.lines.map((line, idx) => {
+        const chars = [];
+        const widths = [];
         const positions = [];
         let cursorX = 0;
-        let glyphIdx = 0;
 
-        [...cfg.lines[idx]].forEach((ch) => {
+        [...line].forEach((ch) => {
           if (ch === ' ') {
             cursorX += 26;
             return;
           }
-          const adjust = KERNING.defaultNarrowOffset + KERNING.globalOffset;
-          if (glyphIdx > 0) cursorX += adjust;
+          const glyphIdx = chars.length;
+          const w = measureCharWidth(ch, baseFontPx);
+          const adjust = glyphIdx > 0 ? (KERNING.defaultNarrowOffset + KERNING.globalOffset) : 0;
+          cursorX += adjust;
           positions.push(cursorX);
-          cursorX += widths[glyphIdx];
-          glyphIdx++;
+          widths.push(w);
+          chars.push(ch);
+          cursorX += w;
         });
 
-        return { chars: spans.map((s) => s.textContent), widths, positions, totalWidth: cursorX };
+        return { idx, chars, widths, positions, totalWidth: cursorX };
       });
 
-      const maxLineWidth = Math.max(...lineData.map((d) => d.totalWidth));
+      const maxLineWidth = Math.max(...baseLineData.map((d) => d.totalWidth));
 
-      const rawLineScales = lineData.map((d) =>
+      const rawLineScales = baseLineData.map((d) =>
         cfg.perLineFullWidth ? stageWidth / d.totalWidth : stageWidth / maxLineWidth
       );
 
-      const avgFontPx = (rawLineScales.reduce((acc, s) => acc + s * measureFontPx, 0)) / rawLineScales.length;
+      const avgFontPx = (rawLineScales.reduce((acc, s) => acc + s * baseFontPx, 0)) / rawLineScales.length;
       const rawGapPx = avgFontPx * FONT_RATIOS.gapRatio;
 
       let rawTotalHeight = 0;
       rawLineScales.forEach((s, idx) => {
-        rawTotalHeight += measureFontPx * s * FONT_RATIOS.capHeight;
+        rawTotalHeight += baseFontPx * s * FONT_RATIOS.capHeight;
         if (idx < rawLineScales.length - 1) rawTotalHeight += rawGapPx;
       });
 
-      const maxAllowedHeight = frameHeight * (isPortrait ? 0.94 : 0.80);
+      const maxAllowedHeight = frameHeight * (isPortrait ? 0.90 : 0.80);
       const heightFitScale = rawTotalHeight > maxAllowedHeight ? maxAllowedHeight / rawTotalHeight : 1;
 
       const finalLineScales = rawLineScales.map((s) => s * heightFitScale);
@@ -378,19 +381,36 @@
       let charCounter = 0;
       let currentCapTopPx = 0;
 
-      lineData.forEach((data, idx) => {
+      baseLineData.forEach((data, idx) => {
         const lineScale = finalLineScales[idx];
-        const lineFontSize = measureFontPx * lineScale;
+        const lineFontSize = baseFontPx * lineScale;
         const lineCapHeight = lineFontSize * FONT_RATIOS.capHeight;
         const capTopOffset = lineFontSize * FONT_RATIOS.capTopOffset;
+        const narrowAdjustPx = (KERNING.defaultNarrowOffset + KERNING.globalOffset) * lineScale;
+        const spaceWidthPx = 26 * lineScale;
+        const paintPadPx = lineFontSize * 0.04;
 
-        const { positions, chars } = data;
-        const scaledWidth = data.totalWidth * lineScale;
-        const shiftX = (stageWidth - scaledWidth) / 2;
+        let localX = 0;
+        let placedIdx = 0;
+        const placements = [];
+
+        [...cfg.lines[idx]].forEach((ch) => {
+          if (ch === ' ') {
+            localX += spaceWidthPx;
+            return;
+          }
+          if (placedIdx > 0) localX += narrowAdjustPx;
+          const w = measureCharWidth(ch, lineFontSize);
+          placements.push({ ch, x: localX });
+          localX += w;
+          placedIdx++;
+        });
+
+        const shiftX = Math.max(0, (stageWidth - localX) / 2);
         const topPx = currentCapTopPx - capTopOffset;
 
-        chars.forEach((ch, i) => {
-          const leftPx = positions[i] * lineScale + shiftX;
+        placements.forEach(({ ch, x }) => {
+          const leftPx = x + shiftX - paintPadPx;
           const span = document.createElement('span');
           span.className = 'glyph';
           span.textContent = ch;
@@ -424,6 +444,17 @@
       renderScrollReverse();
     }
 
+    // Prevent iOS Safari double-tap zoom while allowing single-tap hold inversion
+    let lastTapTime = 0;
+    document.addEventListener('touchend', (e) => {
+      const now = Date.now();
+      if (e.touches.length === 0 && now - lastTapTime < 320) {
+        e.preventDefault();
+      }
+      lastTapTime = now;
+    }, { passive: false });
+
+    // Press & hold palette inversion
     window.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       refreshBoxRect();
@@ -439,6 +470,7 @@
     window.addEventListener('pointercancel', releaseInvert, { passive: true });
     window.addEventListener('blur', releaseInvert);
 
+    // Scroll-driven reverse dissolve with snap-back
     let scrollTarget = 0;
     let scrollCurrent = 0;
     let isActivelyScrolling = false;
@@ -580,7 +612,18 @@
       requestAnimationFrame(animate);
     }
 
-    document.fonts.ready.then(layoutGlyphs);
+    async function initFontsAndLayout() {
+      try {
+        await document.fonts.load('900 136px "Archivo Black"');
+        await document.fonts.ready;
+      } catch (_) {}
+      requestAnimationFrame(() => {
+        requestAnimationFrame(layoutGlyphs);
+      });
+    }
+
+    initFontsAndLayout();
+    document.fonts.addEventListener?.('loadingdone', layoutGlyphs);
     window.addEventListener('resize', layoutGlyphs, { passive: true });
     animate();
   </script>
