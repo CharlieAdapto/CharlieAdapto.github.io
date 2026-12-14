@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>TAROGENT — Site's Being Built</title>
-  <link rel="icon" type="image/png" href="image_generation_content/8728526474992295076" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@200;300&display=swap" rel="stylesheet">
@@ -33,7 +34,6 @@
       overflow: hidden;
       user-select: none;
       -webkit-user-select: none;
-      /* Disables iOS Safari double-tap zoom natively without trapping pinch-to-zoom */
       touch-action: manipulation;
       font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif;
     }
@@ -308,7 +308,6 @@
       measureBox.style.fontSize = `${fontSizePx}px`;
       measureBox.textContent = ch;
       const w = measureBox.getBoundingClientRect().width;
-      // Fallback minimum width in case a glyph is measured mid-font-swap
       return w > 1 ? w : fontSizePx * (ch === 'I' || ch === "'" ? 0.34 : 0.72);
     }
 
@@ -444,7 +443,6 @@
       renderScrollReverse();
     }
 
-    // Prevent iOS Safari double-tap zoom while allowing single-tap hold inversion
     let lastTapTime = 0;
     document.addEventListener('touchend', (e) => {
       const now = Date.now();
@@ -454,7 +452,6 @@
       lastTapTime = now;
     }, { passive: false });
 
-    // Press & hold palette inversion
     window.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       refreshBoxRect();
@@ -470,7 +467,6 @@
     window.addEventListener('pointercancel', releaseInvert, { passive: true });
     window.addEventListener('blur', releaseInvert);
 
-    // Scroll-driven reverse dissolve with snap-back
     let scrollTarget = 0;
     let scrollCurrent = 0;
     let isActivelyScrolling = false;
