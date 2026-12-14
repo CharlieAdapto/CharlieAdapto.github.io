@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>TAROGENT — Site's Being Built</title>
+  <link rel="icon" type="image/png" href="image_generation_content/8728526474992295076" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@200;300&display=swap" rel="stylesheet">
@@ -57,21 +58,6 @@
       height: 100%;
       overflow: hidden;
       background-color: inherit;
-      transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-                  height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-                  border-radius 0.28s ease;
-    }
-
-    body.preview-cropped .device-frame {
-      max-width: calc(100vw - 32px);
-      max-height: calc(100vh - 68px);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 16px;
-      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.85);
-    }
-
-    body.preview-cropped.inverted .device-frame {
-      border-color: rgba(8, 8, 8, 0.22);
     }
 
     .stage {
@@ -205,52 +191,6 @@
       transition: none;
     }
 
-    .device-bar {
-      position: fixed;
-      bottom: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 60;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 8px;
-      border-radius: 999px;
-      background: rgba(16, 16, 16, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      max-width: calc(100vw - 20px);
-      overflow-x: auto;
-    }
-
-    body.hide-bar .device-bar {
-      display: none;
-    }
-
-    .device-btn {
-      background: transparent;
-      color: #F5F5F0;
-      border: 1px solid transparent;
-      border-radius: 999px;
-      padding: 4px 10px;
-      font-size: 11px;
-      font-weight: 400;
-      white-space: nowrap;
-      cursor: pointer;
-      transition: background-color 0.15s ease, color 0.15s ease;
-    }
-
-    .device-btn:hover {
-      background: rgba(255, 255, 255, 0.08);
-    }
-
-    .device-btn.active {
-      background: var(--orange);
-      color: #080808;
-      font-weight: 600;
-    }
-
     @media (prefers-reduced-motion: reduce) {
       .glyph {
         animation: none !important;
@@ -275,14 +215,6 @@
       </div>
     </div>
 
-    <div class="device-bar" id="deviceBar" role="toolbar" aria-label="Device viewport preview">
-      <button type="button" class="device-btn active" data-preset="full">Full</button>
-      <button type="button" class="device-btn" data-preset="iphone">iPhone (390×844)</button>
-      <button type="button" class="device-btn" data-preset="android">Phone (412×915)</button>
-      <button type="button" class="device-btn" data-preset="ipad-p">iPad Portrait (768×1024)</button>
-      <button type="button" class="device-btn" data-preset="ipad-l">iPad / Tablet (1024×768)</button>
-    </div>
-
     <svg class="measure-svg" id="measureSvg" aria-hidden="true">
       <g id="measureGroup"></g>
     </svg>
@@ -294,7 +226,6 @@
       defaultNarrowOffset: -5
     };
 
-    // Exact approved visual proportions (98 cap height + 6 gap = 104 / 136)
     const FONT_RATIOS = {
       capHeight: 98 / 136,
       gapRatio: 6 / 136,
@@ -302,17 +233,8 @@
       sublineGap: 14 / 136
     };
 
-    const DEVICE_PRESETS = {
-      full: null,
-      iphone: { width: 390, height: 844 },
-      android: { width: 412, height: 915 },
-      'ipad-p': { width: 768, height: 1024 },
-      'ipad-l': { width: 1024, height: 768 }
-    };
-
     const root = document.documentElement;
     const deviceFrame = document.getElementById('deviceFrame');
-    const deviceBar = document.getElementById('deviceBar');
     const headlineBox = document.getElementById('headlineBox');
     const subline = document.getElementById('subline');
     const measureGroup = document.getElementById('measureGroup');
@@ -354,32 +276,6 @@
     function refreshBoxRect() {
       boxRect = headlineBox.getBoundingClientRect();
     }
-
-    function applyDevicePreset(presetKey) {
-      const preset = DEVICE_PRESETS[presetKey];
-      deviceBar.querySelectorAll('.device-btn').forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.preset === presetKey);
-      });
-
-      if (!preset) {
-        document.body.classList.remove('preview-cropped');
-        deviceFrame.style.width = '100%';
-        deviceFrame.style.height = '100%';
-      } else {
-        document.body.classList.add('preview-cropped');
-        deviceFrame.style.width = `${preset.width}px`;
-        deviceFrame.style.height = `${preset.height}px`;
-      }
-
-      requestAnimationFrame(layoutGlyphs);
-    }
-
-    deviceBar.addEventListener('pointerdown', (e) => e.stopPropagation());
-    deviceBar.addEventListener('click', (e) => {
-      const btn = e.target.closest('.device-btn');
-      if (!btn) return;
-      applyDevicePreset(btn.dataset.preset);
-    });
 
     function getViewportConfig(frameWidth, frameHeight) {
       const isPortrait = frameHeight > frameWidth;
@@ -466,7 +362,6 @@
         if (idx < rawLineScales.length - 1) rawTotalHeight += rawGapPx;
       });
 
-      // Allow full-width scaling on portrait viewports (including iPad portrait) without clipping
       const maxAllowedHeight = frameHeight * (isPortrait ? 0.94 : 0.80);
       const heightFitScale = rawTotalHeight > maxAllowedHeight ? maxAllowedHeight / rawTotalHeight : 1;
 
@@ -543,12 +438,6 @@
     window.addEventListener('pointerup', releaseInvert, { passive: true });
     window.addEventListener('pointercancel', releaseInvert, { passive: true });
     window.addEventListener('blur', releaseInvert);
-
-    window.addEventListener('keydown', (e) => {
-      if (e.key.toLowerCase() === 'h') {
-        document.body.classList.toggle('hide-bar');
-      }
-    });
 
     let scrollTarget = 0;
     let scrollCurrent = 0;
